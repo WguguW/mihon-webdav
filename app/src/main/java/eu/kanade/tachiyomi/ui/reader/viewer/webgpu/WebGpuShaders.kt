@@ -24,8 +24,10 @@ data class WebGpuShader(val file: String, val name: String, val values: Map<Stri
 object WebGpuShaders {
     private const val MAX_BYTES = 1 shl 20
 
-    /** What [import] names files; anything else in a preference is not ours to read or delete. */
-    private val FILE = Regex("""[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.wgsl""")
+    /** What [import] or [WebGpuShaderPreset] names files; anything else in a preference is not ours to read or delete. */
+    private val FILE = Regex(
+        """(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|builtin:[a-z0-9_]+)\.wgsl""",
+    )
 
     /** Held while files and the preferences naming them change together. */
     private val lock = Any()
@@ -129,7 +131,36 @@ object WebGpuShaders {
     fun remove(context: Context, pref: Preference<List<WebGpuShader>>, shader: WebGpuShader) {
         synchronized(lock) {
             pref.set(pref.get().filter { it.file != shader.file })
-            File(dir(context), shader.file).delete()
+            if (!WebGpuShaderPreset.isBuiltin(shader.file)) {
+                File(dir(context), shader.file).delete()
+            }
+        }
+    }
+
+    /** Replaces any active built-in preset in [pref] with [preset] (or clears it when null), keeping user shaders. */
+    fun setPreset(
+        pref: Preference<List<WebGpuShader>>,
+        preset: WebGpuShaderPreset?,
+        displayName: String? = null,
+    ) {
+        synchronized(lock) {
+            val current = pref.get()
+            val existingValues = preset?.let { target ->
+                current.firstOrNull { it.file == target.file }?.values
+            }.orEmpty()
+            val userShaders = current.filterNot { WebGpuShaderPreset.isBuiltin(it.file) }
+            val next = if (preset == null) {
+                userShaders
+            } else {
+                listOf(
+                    WebGpuShader(
+                        file = preset.file,
+                        name = displayName ?: preset.name,
+                        values = existingValues,
+                    ),
+                ) + userShaders
+            }
+            pref.set(next)
         }
     }
 
@@ -145,9 +176,9 @@ object WebGpuShaders {
                 val named = HashSet<String>()
                 for (pref in prefs) {
                     val shaders = pref.get()
-                    val kept = shaders.filter { it.file in present }
+                    val kept = shaders.filter { it.file in present || WebGpuShaderPreset.isBuiltin(it.file) }
                     if (kept.size != shaders.size) pref.set(kept)
-                    kept.mapTo(named) { it.file }
+                    kept.filterNot { WebGpuShaderPreset.isBuiltin(it.file) }.mapTo(named) { it.file }
                 }
                 for (file in present) {
                     if (file !in named) File(dir, file).delete()
@@ -156,8 +187,11 @@ object WebGpuShaders {
         }
 
     /** Throws if the file is gone or no longer parses. */
-    fun load(context: Context, shader: WebGpuShader): ImageFilterWgsl =
-        ImageFilterWgsl(File(dir(context), shader.file).readText(), shader.name).also { applyValues(it, shader) }
+    fun load(context: Context, shader: WebGpuShader): ImageFilterWgsl {
+        val source = WebGpuShaderPreset.sourceFor(shader.file)
+            ?: File(dir(context), shader.file).readText()
+        return ImageFilterWgsl(source, shader.name).also { applyValues(it, shader) }
+    }
 
     fun loadSampler(context: Context, shader: WebGpuShader): Sampler =
         Sampler(File(dir(context), shader.file).readText(), shader.name)
@@ -166,7 +200,9 @@ object WebGpuShaders {
     suspend fun params(context: Context, shader: WebGpuShader): List<ImageFilterWgsl.Param> =
         withContext(Dispatchers.IO) {
             try {
-                ImageFilterWgsl(File(dir(context), shader.file).readText(), shader.name).params
+                val source = WebGpuShaderPreset.sourceFor(shader.file)
+                    ?: File(dir(context), shader.file).readText()
+                ImageFilterWgsl(source, shader.name).params
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { shader.name }
                 emptyList()

@@ -289,6 +289,8 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         )
     }
 
+    ClarityPresetSelector(viewModel)
+
     CheckboxItem(
         label = stringResource(MR.strings.pref_fast_rendering_only),
         pref = viewModel.preferences.fastRenderingOnly,
@@ -303,6 +305,46 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         CheckboxItem(
             label = stringResource(MR.strings.pref_hold_until_final),
             pref = viewModel.preferences.holdUntilFinal,
+        )
+    }
+}
+
+@Composable
+private fun ClarityPresetSelector(viewModel: ReaderSettingsViewModel) {
+    val tileFilters by viewModel.preferences.tileFilters.collectAsState()
+    val fastRenderingOnly by viewModel.preferences.fastRenderingOnly.collectAsState()
+    val activePreset = if (fastRenderingOnly) null else WebGpuShaderPreset.activeIn(tileFilters)
+
+    SettingsChipRow(MR.strings.pref_clarity_preset) {
+        FilterChip(
+            selected = activePreset == null,
+            onClick = {
+                WebGpuShaders.setPreset(viewModel.preferences.tileFilters, preset = null)
+            },
+            label = { Text(stringResource(MR.strings.pref_clarity_preset_off)) },
+        )
+        WebGpuShaderPreset.entries.forEach { preset ->
+            val label = stringResource(preset.titleRes)
+            FilterChip(
+                selected = activePreset == preset,
+                onClick = {
+                    viewModel.preferences.fastRenderingOnly.set(false)
+                    WebGpuShaders.setPreset(viewModel.preferences.tileFilters, preset = preset, displayName = label)
+                },
+                label = { Text(label) },
+            )
+        }
+    }
+
+    activePreset?.let { preset ->
+        Text(
+            text = stringResource(preset.descriptionRes),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(
+                horizontal = SettingsItemsPaddings.Horizontal,
+                vertical = MaterialTheme.padding.extraSmall,
+            ),
         )
     }
 }

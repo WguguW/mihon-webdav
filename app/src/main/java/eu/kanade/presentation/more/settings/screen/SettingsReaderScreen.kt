@@ -6,10 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuShaderPreset
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuShaders
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
@@ -22,6 +25,8 @@ import java.text.NumberFormat
 @Serializable
 data object SettingsReaderScreen : SearchableSettings {
 
+    private const val PRESET_OFF_KEY = "off"
+
     @ReadOnlyComposable
     @Composable
     override fun getTitleRes() = MR.strings.pref_category_reader
@@ -29,6 +34,7 @@ data object SettingsReaderScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
+        val basePref = remember { context.appGraph.basePreferences }
         val readerPref = remember { context.appGraph.readerPreferences }
 
         return listOf(
@@ -67,6 +73,7 @@ data object SettingsReaderScreen : SearchableSettings {
                 subtitle = stringResource(MR.strings.pref_load_ahead_only_over_wifi_summary),
             ),
             getDisplayGroup(readerPreferences = readerPref),
+            getImageClarityGroup(basePreferences = basePref, readerPreferences = readerPref),
             getEInkGroup(readerPreferences = readerPref),
             getReadingGroup(readerPreferences = readerPref),
             getPagedGroup(readerPreferences = readerPref),
@@ -114,6 +121,62 @@ data object SettingsReaderScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.showPageNumber,
                     title = stringResource(MR.strings.pref_show_page_number),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getImageClarityGroup(
+        basePreferences: BasePreferences,
+        readerPreferences: ReaderPreferences,
+    ): Preference.PreferenceGroup {
+        val highQualityRenderer by basePreferences.highQualityRenderer.collectAsState()
+        val fastRenderingOnly by readerPreferences.fastRenderingOnly.collectAsState()
+        val tileFilters by readerPreferences.tileFilters.collectAsState()
+        val activePreset = if (highQualityRenderer && !fastRenderingOnly) {
+            WebGpuShaderPreset.activeIn(tileFilters)
+        } else {
+            null
+        }
+
+        val offLabel = stringResource(MR.strings.pref_clarity_preset_off)
+        val presetLabels = WebGpuShaderPreset.entries.associateWith { stringResource(it.titleRes) }
+        val entries = buildMap {
+            put(PRESET_OFF_KEY, offLabel)
+            WebGpuShaderPreset.entries.forEach { preset ->
+                put(preset.file, presetLabels.getValue(preset))
+            }
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_category_image_clarity),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = basePreferences.highQualityRenderer,
+                    title = stringResource(MR.strings.pref_high_quality_renderer),
+                ),
+                Preference.PreferenceItem.BasicListPreference(
+                    value = activePreset?.file ?: PRESET_OFF_KEY,
+                    entries = entries,
+                    title = stringResource(MR.strings.pref_clarity_preset),
+                    onValueChanged = { selected ->
+                        val preset = WebGpuShaderPreset.fromFile(selected)
+                        if (preset == null) {
+                            WebGpuShaders.setPreset(readerPreferences.tileFilters, preset = null)
+                        } else {
+                            basePreferences.highQualityRenderer.set(true)
+                            readerPreferences.fastRenderingOnly.set(false)
+                            WebGpuShaders.setPreset(
+                                readerPreferences.tileFilters,
+                                preset = preset,
+                                displayName = presetLabels[preset],
+                            )
+                        }
+                    },
+                ),
+                Preference.PreferenceItem.InfoPreference(
+                    title = stringResource(MR.strings.pref_clarity_requires_webgpu),
                 ),
             ),
         )

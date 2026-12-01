@@ -1018,4 +1018,15 @@
     <string name="webdav_sync_refresh_stores">刷新插件仓库</string>
     <string name="webdav_sync_not_configured">请先填写 WebDAV 服务器地址</string>
     <string name="channel_sync">WebDAV 同步</string>
+
+    <string name="pref_category_image_clarity">画质增强（WebGPU）</string>
+    <string name="pref_clarity_preset">清晰度预设</string>
+    <string name="pref_clarity_preset_off">关闭</string>
+    <string name="pref_clarity_preset_cas">CAS 锐化</string>
+    <string name="pref_clarity_preset_cas_summary">高速自适应锐化，几乎零延迟且保留漫画网点</string>
+    <string name="pref_clarity_preset_line">线条增强</string>
+    <string name="pref_clarity_preset_line_summary">强化黑白描边与对话框文字，同时轻微平滑 JPEG 压缩噪点</string>
+    <string name="pref_clarity_preset_anime4k">Anime4K 2x</string>
+    <string name="pref_clarity_preset_anime4k_summary">轻量级 2 倍线条细化超分，专治低清糊图（高清原图自动跳过）</string>
+    <string name="pref_clarity_requires_webgpu">基于 WebGPU 高质量渲染器实时在 GPU 上处理，几乎不增加等待时间。选择任意预设将自动开启高质量渲染器。</string>
 </resources>

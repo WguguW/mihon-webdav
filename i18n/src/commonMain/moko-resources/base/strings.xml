@@ -1151,4 +1151,15 @@
     <string name="webdav_sync_refresh_stores">Refresh stores</string>
     <string name="webdav_sync_not_configured">Please configure the WebDAV server URL first</string>
     <string name="channel_sync">WebDAV sync</string>
+
+    <string name="pref_category_image_clarity">Image clarity (WebGPU)</string>
+    <string name="pref_clarity_preset">Clarity preset</string>
+    <string name="pref_clarity_preset_off">Off</string>
+    <string name="pref_clarity_preset_cas">CAS sharpen</string>
+    <string name="pref_clarity_preset_cas_summary">Fast contrast-adaptive sharpening that preserves screentones</string>
+    <string name="pref_clarity_preset_line">Line &amp; text</string>
+    <string name="pref_clarity_preset_line_summary">Crisp ink lines, readable dialogue text, and light JPEG artifact smoothing</string>
+    <string name="pref_clarity_preset_anime4k">Anime4K 2x</string>
+    <string name="pref_clarity_preset_anime4k_summary">Lightweight 2x edge-thinning upscale for low-resolution pages (auto-skipped on HD pages)</string>
+    <string name="pref_clarity_requires_webgpu">Uses the WebGPU high-quality renderer for real-time GPU enhancement with near-zero latency. Selecting a preset automatically enables it.</string>
 </resources>
